@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Collaboration Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen">
+
+  <!-- Authentication Page Overlay -->
+  <div id="auth-screen" class="fixed inset-0 bg-gray-900 bg-opacity-70 flex justify-center items-center z-50">
+    <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md">
+      <h2 id="auth-title" class="text-3xl font-extrabold mb-6 text-gray-800 text-center">System Login</h2>
+      <div class="space-y-4">
+        <input type="text" id="auth-username" placeholder="Username" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+        <input type="password" id="auth-password" placeholder="Password" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+        <div id="role-selector-wrapper" class="hidden">
+          <label class="block text-sm font-medium text-gray-600 mb-1">Account Role:</label>
+          <select id="auth-role" class="w-full border p-3 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="User">Standard User</option>
+            <option value="Admin">Administrator</option>
+          </select>
+        </div>
+        <button onclick="handleAuthSubmit()" id="auth-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold p-3 rounded-lg transition shadow-md">Login</button>
+        <p class="text-center text-sm text-gray-500">
+          <span id="auth-toggle-text">Need an account?</span>
+          <button onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-blue-600 font-semibold underline ml-1">Register</button>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace App Shell -->
+  <div class="flex flex-col min-h-screen">
+    <!-- Header -->
+    <header class="bg-slate-800 text-white p-4 shadow-md flex justify-between items-center">
+      <h1 class="text-xl font-bold tracking-tight">⚙️ Project Workspace Dashboard</h1>
+      <div class="flex items-center gap-4">
+        <span id="user-badge" class="bg-slate-700 px-3 py-1.5 rounded-full text-sm font-medium border border-slate-600 text-blue-300">Profile: Loading...</span>
+        <button onclick="logout()" class="text-sm bg-red-500 hover:bg-red-600 px-3 py-1.5 rounded-lg font-semibold transition">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- App Content split grid -->
+    <main class="flex-1 p-6 max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Left Panel: Assignment Manager (Col 1) -->
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
+        <h2 class="text-xl font-bold mb-4 text-gray-800">Generate New Task</h2>
+        <form onsubmit="createTask(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Task Title</label>
+            <input type="text" id="task-title" required class="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Description</label>
+            <textarea id="task-desc" rows="3" class="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Priority Metric</label>
+              <select id="task-priority" class="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="Low">Low Priority</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">Critical High</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Assign User</label>
+              <select id="task-assignee" class="w-full border p-2.5 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg transition">Commit Task</button>
+        </form>
+      </div>
+
+      <!-- Right Panel: Live Board Layout (Col 2 & 3) -->
+      <div class="lg:col-span-2 space-y-4">
+        <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+          <h2 class="text-xl font-bold text-gray-800">Operational Scrum Board</h2>
+        </div>
+        
+        <!-- Interactive Tasks Display Loop -->
+        <div id="tasks-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Dynamic Task Cards -->
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('token') || '';
+    let userSession = JSON.parse(localStorage.getItem('user')) || null;
+    let isRegisterMode = false;
+
+    // Run authentication verify cycles
+    if (token && userSession) {
+      document.getElementById('auth-screen').classList.add('hidden');
+      initializeWorkspace();
+    }
+
+    function toggleAuthMode() {
+      isRegisterMode = !isRegisterMode;
+      document.getElementById('auth-title').innerText = isRegisterMode ? 'System Registration' : 'System Login';
+      document.getElementById('auth-btn').innerText = isRegisterMode ? 'Register User' : 'Login';
+      document.getElementById('auth-toggle-text').innerText = isRegisterMode ? 'Have an account?' : 'Need an account?';
+      document.getElementById('auth-toggle-btn').innerText = isRegisterMode ? 'Login' : 'Register';
+      document.getElementById('role-selector-wrapper').classList.toggle('hidden', !isRegisterMode);
+    }
+
+    async function handleAuthSubmit() {
+      const username = document.getElementById('auth-username').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const role = document.getElementById('auth-role').value;
+
+      const url = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+      const body = isRegisterMode ? { username, password, role } : { username, password };
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        
+        if (!res.ok) throw new Error(data.error || 'Request failure');
+
+        if (isRegisterMode) {
+          alert('User created! Please switch modes to login.');
+          toggleAuthMode();
+        } else {
+          token = data.token;
+          userSession = data.user;
+          localStorage.setItem('token', token);
+          localStorage.setItem('user', JSON.stringify(userSession));
+          document.getElementById('auth-screen').classList.add('hidden');
+          initializeWorkspace();
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.reload();
+    }
+
+    function initializeWorkspace() {
+      document.getElementById('user-badge').innerText = `👤 ${userSession.username} (${userSession.role})`;
+      loadUsersList();
+      loadTasksBoard();
+    }
+
+    async function loadUsersList() {
+      try {
+        const res = await fetch('/api/users', { headers: { 'Authorization': `Bearer ${token}` } });
+        const users = await res.json();
+        const select = document.getElementById('task-assignee');
+        select.innerHTML = users.map(u => `<option value="${u.username}">${u.username} [${u.role}]</option>`).join('');
+      } catch (err) { console.error('Error fetching dynamic collaborative users metadata', err); }
+    }
+
+    async function loadTasksBoard() {
+      try {
+        const res = await fetch('/api/tasks', { headers: { 'Authorization': `Bearer ${token}` } });
+        const tasks = await res.json();
+        const container = document.getElementById('tasks-container');
+        container.innerHTML = '';
+
+        if(tasks.length === 0) {
+          container.innerHTML = `<p class="text-gray-500 italic col-span-2 text-center p-8 bg-white rounded-xl">No active tickets inside sprint memory.</p>`;
+          return;
+        }
+
+        tasks.forEach(task => {
+          const priorityColors = { Low: 'bg-blue-100 text-blue-800', Medium: 'bg-amber-100 text-amber-800', High: 'bg-rose-100 text-rose-800' };
+          const statusColors = { Pending: 'bg-gray-100 text-gray-800', 'In Progress': 'bg-indigo-100 text-indigo-800', Completed: 'bg-emerald-100 text-emerald-800' };
+          
+          const isOwnerOrAdmin = userSession.role === 'Admin' || task.assignedTo === userSession.username;
+          const adminPrivilege = userSession.role === 'Admin';
+
+          container.innerHTML += `
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-start gap-2 mb-2">
+                  <h3 class="font-bold text-lg text-gray-800 truncate">${task.title}</h3>
+                  <span class="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider ${priorityColors[task.priority]}">${task.priority}</span>
+                </div>
+                <p class="text-sm text-gray-600 mb-4 line-clamp-3">${task.description || 'No description assigned.'}</p>
+              </div>
+              
+              <div class="pt-4 border-t border-gray-100 space-y-3">
+                <div class="flex justify-between items-center text-xs text-gray-500">
+                  <span>Assigned: <strong class="text-gray-700">${task.assignedTo}</strong></span>
+                  <span class="px-2 py-1 rounded-full font-semibold ${statusColors[task.status]}">${task.status}</span>
+                </div>
+
+                <div class="flex gap-2 justify-end pt-1">
+                  ${isOwnerOrAdmin ? `
+                    <select onchange="updateTaskStatus('${task.id}', this.value)" class="text-xs border p-1 rounded bg-gray-50 focus:outline-none">
+                      <option value="Pending" ${task.status==='Pending'?'selected':''}>Pending</option>
+                      <option value="In Progress" ${task.status==='In Progress'?'selected':''}>In Progress</option>
+                      <option value="Completed" ${task.status==='Completed'?'selected':''}>Completed</option>
+                    </select>
+                  ` : ''}
+                  ${adminPrivilege ? `
+                    <button onclick="deleteTask('${task.id}')" class="text-xs bg-rose-500 hover:bg-rose-600 text-white px-2 py-1 rounded transition font-medium">Delete</button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        });
+      } catch (err) { console.error('Error rendering sprints board metadata', err); }
+    }
+
+    async function createTask(e) {
+      e.preventDefault();
+      const title = document.getElementById('task-title').value;
+      const description = document.getElementById('task-desc').value;
+      const priority = document.getElementById('task-priority').value;
+      const assignedTo = document.getElementById('task-assignee').value;
+
+      try {
+        const res = await fetch('/api/tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ title, description, priority, assignedTo })
+        });
+        if(res.ok) {
+          e.target.reset();
+          loadTasksBoard();
+        }
+      } catch (err) { alert('Failed creating core data task entity'); }
+    }
+
+    async function updateTaskStatus(id, newStatus) {
+      try {
+        await fetch(`/api/tasks/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ status: newStatus })
+        });
+        loadTasksBoard();
+      } catch (err) { alert('Failed modifying task parameters'); }
+    }
+
+    async function deleteTask(id) {
+      if(!confirm('Purge task document permanently from structural memory?')) return;
+      try {
+        await fetch(`/api/tasks/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        loadTasksBoard();
+      } catch (err) { alert('Deletion mapping error execution'); }
+    }
+  </script>
+</body>
+</html>
